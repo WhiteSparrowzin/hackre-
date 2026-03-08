@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MATRIX PHONE CONTROL</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #000;
+    color: #00ff41;
+    font-family: 'Courier New', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  canvas { position: fixed; top: 0; left: 0; z-index: 0; opacity: 0.15; pointer-events: none; }
+
+  /* NOTIFICATION */
+  #notif {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,255,65,0.1); border: 1px solid #00ff41;
+    color: #00ff41; padding: 10px 24px; font-size: 12px;
+    letter-spacing: 3px; text-shadow: 0 0 10px #00ff41;
+    z-index: 999; border-radius: 2px; display: none; white-space: nowrap;
+  }
+
+  /* LOCK SCREEN */
+  #lock-screen {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; min-height: 100vh; padding: 20px;
+    position: relative; z-index: 1;
+  }
+  .time-display {
+    font-size: clamp(48px, 12vw, 80px); font-weight: 900;
+    color: #00ff41; text-shadow: 0 0 30px #00ff41; margin-bottom: 4px;
+  }
+  .date-display {
+    font-size: clamp(11px, 2.5vw, 14px); color: #ff0000;
+    letter-spacing: 3px; margin-bottom: 40px;
+  }
+  .lock-title {
+    font-size: clamp(22px, 5vw, 40px); font-weight: 900;
+    letter-spacing: 8px; color: #00ff41;
+    text-shadow: 0 0 20px #00ff41, 0 0 40px #00ff41;
+    margin-bottom: 8px; text-align: center;
+  }
+  .lock-sub {
+    font-size: 13px; color: #ff0000; letter-spacing: 4px;
+    text-shadow: 0 0 10px #ff0000; margin-bottom: 40px; text-align: center;
+  }
+  .dots { display: flex; gap: 16px; margin-bottom: 30px; }
+  .dot {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 2px solid #00ff41; background: transparent;
+    transition: all 0.2s;
+  }
+  .dot.filled { background: #00ff41; box-shadow: 0 0 12px #00ff41; }
+  .dot.error { border-color: #ff0000; background: #ff0000; box-shadow: 0 0 12px #ff0000; }
+  .keypad {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 12px; max-width: 280px; width: 100%;
+  }
+  .key-btn {
+    padding: 18px; background: rgba(0,255,65,0.05);
+    border: 1px solid #00ff41; color: #00ff41;
+    font-size: 22px; font-weight: 700; font-family: 'Courier New', monospace;
+    cursor: pointer; border-radius: 4px;
+    text-shadow: 0 0 8px #00ff41; transition: all 0.15s;
+    letter-spacing: 2px;
+  }
+  .key-btn:hover { box-shadow: 0 0 20px rgba(0,255,65,0.4); transform: scale(1.05); }
+  .del-btn {
+    padding: 18px; background: rgba(255,0,0,0.05);
+    border: 1px solid #ff0000; color: #ff0000;
+    font-size: 22px; font-weight: 700; font-family: 'Courier New', monospace;
+    cursor: pointer; border-radius: 4px;
+    text-shadow: 0 0 8px #ff0000; transition: all 0.15s;
+  }
+  .del-btn:hover { box-shadow: 0 0 20px rgba(255,0,0,0.4); transform: scale(1.05); }
+  .error-text {
+    color: #ff0000; text-shadow: 0 0 15px #ff0000;
+    font-size: 13px; letter-spacing: 4px; margin-top: 16px; text-align: center;
+    display: none;
+  }
+  @keyframes shake {
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-10px)}
+    40%{transform:translateX(10px)}
+    60%{transform:translateX(-8px)}
+    80%{transform:translateX(8px)}
+  }
+  .shake { animation: shake 0.5s; }
+
+  /* HOME SCREEN */
+  #home-screen {
+    display: none; min-height: 100vh;
+    padding: 16px; position: relative; z-index: 1;
+  }
+  .header {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #00ff41; padding-bottom: 12px;
+    margin-bottom: 20px; flex-wrap: wrap; gap: 8px;
+  }
+  .header-title {
+    font-size: clamp(14px, 3.5vw, 20px); font-weight: 900;
+    letter-spacing: 5px; color: #00ff41; text-shadow: 0 0 15px #00ff41;
+  }
+  .header-time { font-size: 11px; color: #ff0000; letter-spacing: 2px; text-shadow: 0 0 8px #ff0000; }
+  .lock-btn {
+    padding: 8px 14px; background: rgba(255,0,0,0.05);
+    border: 1px solid #ff0000; color: #ff0000;
+    font-family: 'Courier New', monospace; font-size: 10px;
+    letter-spacing: 2px; cursor: pointer; border-radius: 4px;
+    text-shadow: 0 0 8px #ff0000; transition: all 0.2s;
+  }
+  .lock-btn:hover { box-shadow: 0 0 15px rgba(255,0,0,0.4); }
+  .section { margin-bottom: 24px; }
+  .section-title {
+    font-size: 11px; letter-spacing: 5px; color: #ff0000;
+    text-shadow: 0 0 8px #ff0000; margin-bottom: 12px;
+    text-transform: uppercase; border-left: 3px solid #ff0000; padding-left: 8px;
+  }
+  .toggle-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 10px;
+  }
+  .toggle-btn {
+    padding: 14px 10px; font-family: 'Courier New', monospace;
+    font-size: 11px; letter-spacing: 2px; cursor: pointer;
+    border-radius: 4px; text-align: center; transition: all 0.3s;
+    text-transform: uppercase;
+  }
+  .toggle-btn.on {
+    background: rgba(0,255,65,0.1); border: 1px solid #00ff41;
+    color: #00ff41; text-shadow: 0 0 8px #00ff41;
+    box-shadow: 0 0 15px rgba(0,255,65,0.15);
+  }
+  .toggle-btn.off {
+    background: rgba(255,0,0,0.05); border: 1px solid #ff0000;
+    color: #ff0000; text-shadow: 0 0 8px #ff0000;
+  }
+  .slider-wrap {
+    padding: 14px; background: rgba(0,255,65,0.03);
+    border: 1px solid #00ff41; border-radius: 4px; margin-bottom: 10px;
+  }
+  .slider-label { font-size: 11px; letter-spacing: 3px; color: #00ff41; }
+  input[type=range] { width: 100%; accent-color: #00ff41; margin-top: 8px; cursor: pointer; }
+  .app-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 10px;
+  }
+  .app-btn {
+    padding: 16px 8px; font-family: 'Courier New', monospace;
+    font-size: 10px; letter-spacing: 1px; cursor: pointer;
+    border-radius: 4px; text-align: center; transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .app-btn.green {
+    background: rgba(0,255,65,0.07); border: 1px solid #00ff41;
+    color: #00ff41; text-shadow: 0 0 8px #00ff41;
+  }
+  .app-btn.red {
+    background: rgba(255,0,0,0.07); border: 1px solid #ff0000;
+    color: #ff0000; text-shadow: 0 0 8px #ff0000;
+  }
+  .app-btn:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0,255,65,0.3); }
+  .app-icon { font-size: 24px; margin-bottom: 6px; }
+
+  /* MODAL */
+  #modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+    display: none; align-items: center; justify-content: center; z-index: 100;
+  }
+  .modal-box {
+    background: #000; border: 2px solid #ff0000;
+    padding: 30px; max-width: 340px; width: 90%;
+    border-radius: 4px; box-shadow: 0 0 40px rgba(255,0,0,0.4);
+    text-align: center;
+  }
+  .modal-icon { font-size: 40px; margin-bottom: 12px; }
+  .modal-name {
+    font-size: 16px; letter-spacing: 4px; color: #00ff41;
+    text-shadow: 0 0 15px #00ff41; margin-bottom: 8px;
+  }
+  .modal-status {
+    font-size: 11px; color: #ff0000; letter-spacing: 2px;
+    margin-bottom: 20px; text-shadow: 0 0 8px #ff0000;
+  }
+  .close-btn {
+    padding: 12px 24px; background: rgba(255,0,0,0.1);
+    border: 1px solid #ff0000; color: #ff0000;
+    font-family: 'Courier New', monospace; font-size: 12px;
+    letter-spacing: 3px; cursor: pointer; border-radius: 4px;
+    text-shadow: 0 0 8px #ff0000; transition: all 0.2s;
+  }
+  .close-btn:hover { box-shadow: 0 0 20px rgba(255,0,0,0.5); }
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+<div id="notif"></div>
+
+<!-- LOCK SCREEN -->
+<div id="lock-screen">
+  <div class="time-display" id="clock">00:00</div>
+  <div class="date-display" id="datedisp"></div>
+  <div class="lock-title">🔐 LOCK SYSTEM</div>
+  <div class="lock-sub">បញ្ចូលលេខកូដ :: ENTER CODE</div>
+  <div class="dots" id="dots">
+    <div class="dot" id="d0"></div>
+    <div class="dot" id="d1"></div>
+    <div class="dot" id="d2"></div>
+    <div class="dot" id="d3"></div>
+    <div class="dot" id="d4"></div>
+    <div class="dot" id="d5"></div>
+  </div>
+  <div class="keypad">
+    <button class="key-btn" onclick="pressKey('1')">1</button>
+    <button class="key-btn" onclick="pressKey('2')">2</button>
+    <button class="key-btn" onclick="pressKey('3')">3</button>
+    <button class="key-btn" onclick="pressKey('4')">4</button>
+    <button class="key-btn" onclick="pressKey('5')">5</button>
+    <button class="key-btn" onclick="pressKey('6')">6</button>
+    <button class="key-btn" onclick="pressKey('7')">7</button>
+    <button class="key-btn" onclick="pressKey('8')">8</button>
+    <button class="key-btn" onclick="pressKey('9')">9</button>
+    <button class="key-btn" onclick="pressKey('*')">*</button>
+    <button class="key-btn" onclick="pressKey('0')">0</button>
+    <button class="del-btn" onclick="delKey()">⌫</button>
+  </div>
+  <div class="error-text" id="err-text">✗ លេខកូដខុស :: WRONG CODE</div>
+</div>
+
+<!-- HOME SCREEN -->
+<div id="home-screen">
+  <div class="header">
+    <div class="header-title">⚡ CONTROL PANEL</div>
+    <div class="header-time" id="home-clock"></div>
+    <button class="lock-btn" onclick="goLock()">🔒 LOCK</button>
+  </div>
+
+  <div class="section">
+    <div class="section-title">:: ការបញ្ជា QUICK CONTROLS</div>
+    <div class="toggle-grid">
+      <button class="toggle-btn on" id="btn-light" onclick="toggle('light')">💡 ភ្លើង ON</button>
+      <button class="toggle-btn on" id="btn-wifi" onclick="toggle('wifi')">📶 WIFI ON</button>
+      <button class="toggle-btn off" id="btn-bt" onclick="toggle('bt')">🔵 BT OFF</button>
+      <button class="toggle-btn off" id="btn-plane" onclick="toggle('plane')">✈️ FLIGHT OFF</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">:: ការកំណត់ SYSTEM SETTINGS</div>
+    <div class="slider-wrap">
+      <div class="slider-label" id="vol-label">🔊 សំឡេង VOLUME :: 70%</div>
+      <input type="range" min="0" max="100" value="70" oninput="updateSlider('vol',this.value)">
+    </div>
+    <div class="slider-wrap">
+      <div class="slider-label" id="bright-label">☀️ ពន្លឺ BRIGHTNESS :: 80%</div>
+      <input type="range" min="0" max="100" value="80" oninput="updateSlider('bright',this.value)">
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">:: កម្មវិធី APPLICATIONS</div>
+    <div class="app-grid">
+      <button class="app-btn green" onclick="openApp('កាមេរ៉ា','📷')"><div class="app-icon">📷</div>កាមេរ៉ា</button>
+      <button class="app-btn green" onclick="openApp('ទូរស័ព្ទ','📞')"><div class="app-icon">📞</div>ទូរស័ព្ទ</button>
+      <button class="app-btn red" onclick="openApp('សារ','💬')"><div class="app-icon">💬</div>សារ</button>
+      <button class="app-btn red" onclick="openApp('ការកំណត់','⚙️')"><div class="app-icon">⚙️</div>ការកំណត់</button>
+      <button class="app-btn green" onclick="openApp('ផែនទី','🗺️')"><div class="app-icon">🗺️</div>ផែនទី</button>
+      <button class="app-btn red" onclick="openApp('តន្ត្រី','🎵')"><div class="app-icon">🎵</div>តន្ត្រី</button>
+      <button class="app-btn green" onclick="openApp('Chrome','🌐')"><div class="app-icon">🌐</div>Chrome</button>
+      <button class="app-btn red" onclick="openApp('Gmail','📧')"><div class="app-icon">📧</div>Gmail</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modal" onclick="closeApp()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-icon" id="modal-icon">📷</div>
+    <div class="modal-name" id="modal-name">APP</div>
+    <div class="modal-status">APP កំពុងដំណើរការ... RUNNING</div>
+    <button class="close-btn" onclick="closeApp()">✕ បិទ CLOSE</button>
+  </div>
+</div>
+
+<script>
+  // MATRIX RAIN
+  const canvas = document.getElementById('matrix');
+  const ctx = canvas.getContext('2d');
+  const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789ABCDEF';
+  let drops = [];
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    drops = Array(Math.floor(canvas.width / 20)).fill(1);
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+  setInterval(() => {
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.font = '15px monospace';
+    drops.forEach((y, i) => {
+      const c = chars[Math.floor(Math.random() * chars.length)];
+      ctx.fillStyle = i % 3 === 0 ? '#ff0000' : '#00ff41';
+      ctx.fillText(c, i * 20, y * 20);
+      if (y * 20 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i]++;
+    });
+  }, 50);
+
+  // CLOCK
+  function updateClock() {
+    const now = new Date();
+    const t = now.toLocaleTimeString('km-KH', { hour: '2-digit', minute: '2-digit' });
+    const d = now.toLocaleDateString('km-KH', { weekday: 'long', month: 'long', day: 'numeric' });
+    document.getElementById('clock').textContent = t;
+    document.getElementById('datedisp').textContent = d;
+    document.getElementById('home-clock').textContent = t;
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // NOTIFICATION
+  function showNotif(msg) {
+    const n = document.getElementById('notif');
+    n.textContent = msg;
+    n.style.display = 'block';
+    setTimeout(() => n.style.display = 'none', 2000);
+  }
+
+  // LOCK LOGIC
+  const CORRECT = '010203';
+  let code = '';
+  let hasError = false;
+
+  function pressKey(k) {
+    if (hasError) return;
+    code += k;
+    updateDots(false);
+    if (code.length === 6) {
+      if (code === CORRECT) {
+        setTimeout(() => {
+          document.getElementById('lock-screen').style.display = 'none';
+          document.getElementById('home-screen').style.display = 'block';
+          resetCode();
+        }, 400);
+      } else {
+        hasError = true;
+        updateDots(true);
+        document.getElementById('lock-screen').classList.add('shake');
+        document.getElementById('err-text').style.display = 'block';
+        setTimeout(() => {
+          hasError = false;
+          resetCode();
+          document.getElementById('lock-screen').classList.remove('shake');
+          document.getElementById('err-text').style.display = 'none';
+        }, 1000);
+      }
+    }
+  }
+
+  function delKey() {
+    if (!hasError) { code = code.slice(0, -1); updateDots(false); }
+  }
+
+  function updateDots(err) {
+    for (let i = 0; i < 6; i++) {
+      const d = document.getElementById('d' + i);
+      d.className = 'dot';
+      if (i < code.length) d.classList.add(err ? 'error' : 'filled');
+    }
+  }
+
+  function resetCode() {
+    code = '';
+    updateDots(false);
+  }
+
+  function goLock() {
+    document.getElementById('home-screen').style.display = 'none';
+    document.getElementById('lock-screen').style.display = 'flex';
+    resetCode();
+    showNotif('🔒 ចាក់សោ LOCKED');
+  }
+
+  // TOGGLES
+  const states = { light: true, wifi: true, bt: false, plane: false };
+  const labels = {
+    light: ['💡 ភ្លើង ON', '💡 ភ្លើង OFF'],
+    wifi:  ['📶 WIFI ON',  '📶 WIFI OFF'],
+    bt:    ['🔵 BT ON',    '🔵 BT OFF'],
+    plane: ['✈️ FLIGHT ON','✈️ FLIGHT OFF'],
+  };
+  function toggle(id) {
+    states[id] = !states[id];
+    const btn = document.getElementById('btn-' + id);
+    btn.className = 'toggle-btn ' + (states[id] ? 'on' : 'off');
+    btn.textContent = states[id] ? labels[id][0] : labels[id][1];
+    showNotif((states[id] ? '✅ ' : '❌ ') + labels[id][states[id] ? 0 : 1]);
+  }
+
+  // SLIDERS
+  function updateSlider(type, val) {
+    if (type === 'vol') {
+      document.getElementById('vol-label').textContent = '🔊 សំឡេង VOLUME :: ' + val + '%';
+      showNotif('Volume: ' + val + '%');
+    } else {
+      document.getElementById('bright-label').textContent = '☀️ ពន្លឺ BRIGHTNESS :: ' + val + '%';
+      showNotif('Brightness: ' + val + '%');
+    }
+  }
+
+  // APPS
+  function openApp(name, icon) {
+    document.getElementById('modal-name').textContent = name;
+    document.getElementById('modal-icon').textContent = icon;
+    document.getElementById('modal').style.display = 'flex';
+  }
+  function closeApp() {
+    document.getElementById('modal').style.display = 'none';
+    showNotif('APP បានបិទ ✓');
+  }
+</script>
+</body>
+</html>
